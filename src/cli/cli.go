@@ -96,6 +96,7 @@ func Run() (err error) {
 				&cli.StringFlag{Name: "ports", Value: "9009,9010,9011,9012,9013", Usage: "ports of the relay", EnvVars: []string{"CROC_PORTS"}},
 				&cli.IntFlag{Name: "port", Value: 9009, Usage: "base port for the relay", EnvVars: []string{"CROC_PORT"}},
 				&cli.IntFlag{Name: "transfers", Value: 5, Usage: "number of ports to use for relay"},
+				&cli.StringFlag{Name: "peers", Usage: "other relays to introduce to clients, e.g. 1.2.3.4:9109 (comma separated)", EnvVars: []string{"CROC_PEERS"}},
 			},
 		},
 		{
@@ -813,6 +814,15 @@ func relay(c *cli.Context) (err error) {
 	}
 
 	tcpPorts := strings.Join(ports[1:], ",")
+	banner := tcpPorts
+	if peers := strings.TrimSpace(c.String("peers")); peers != "" {
+		// [nhiều relay] báo relay bạn cho bên gửi và bên nhận qua banner
+		if err := croc.CheckPeers(peers); err != nil {
+			return err
+		}
+		banner += tcp.PeersMark + peers
+		log.Infof("introducing other relays: %s", peers)
+	}
 	for i, port := range ports {
 		if i == 0 {
 			continue
@@ -824,5 +834,5 @@ func relay(c *cli.Context) (err error) {
 			}
 		}(port)
 	}
-	return tcp.Run(debugString, host, ports[0], determinePass(c), tcpPorts)
+	return tcp.Run(debugString, host, ports[0], determinePass(c), banner)
 }

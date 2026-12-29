@@ -21,6 +21,7 @@ const (
 	TypeCloseSender    Type = "close-sender"
 	TypeRecipientReady Type = "recipientready"
 	TypeFileInfo       Type = "fileinfo"
+	TypeAlive          Type = "alive" // [nhiều relay] báo kênh điều khiển còn sống
 )
 
 // Message is the possible payload for messaging
@@ -30,6 +31,9 @@ type Message struct {
 	Bytes   []byte `json:"b,omitempty"`
 	Bytes2  []byte `json:"b2,omitempty"`
 	Num     int    `json:"n,omitempty"`
+	// Seq là số thứ tự tin khi gửi cùng một tin qua nhiều relay, để bên kia bỏ
+	// bản trùng. Bằng 0 khi chỉ dùng một relay.
+	Seq uint64 `json:"q,omitempty"`
 }
 
 func (m Message) String() string {

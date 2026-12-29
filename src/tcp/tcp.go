@@ -45,6 +45,10 @@ type roomMap struct {
 	sync.Mutex
 }
 
+// PeersMark ngăn cách danh sách cổng dữ liệu và danh sách relay bạn trong
+// banner, ví dụ "9010,9011,9012,9013;peers=1.2.3.4:9109".
+const PeersMark = ";peers="
+
 const pingRoom = "pinglkasjdlfjsaldjf"
 
 // newDefaultServer initializes a new server, with some default configuration options
@@ -340,7 +344,14 @@ func (s *server) clientCommunication(c *comm.Comm) (room string, err error) {
 		banner = "ok"
 	}
 	log.Debugf("sending '%s'", banner)
-	bSend, err := crypt.Encrypt([]byte(banner+"|||"+c.Connection().RemoteAddr().String()), strongKeyForEncryption)
+	// [nhiều relay] danh sách relay bạn nằm ở phần thứ ba; croc cũ chỉ đọc hai
+	// phần đầu nên không bị ảnh hưởng
+	banner, peers, _ := strings.Cut(banner, PeersMark)
+	greeting := banner + "|||" + c.Connection().RemoteAddr().String()
+	if peers != "" {
+		greeting += "|||" + peers
+	}
+	bSend, err := crypt.Encrypt([]byte(greeting), strongKeyForEncryption)
 	if err != nil {
 		return
 	}
@@ -614,8 +625,12 @@ func ConnectToTCPServer(address, password, room string, timelimit ...time.Durati
 		log.Debug(err)
 		return
 	}
-	banner = strings.Split(string(data), "|||")[0]
-	ipaddr = strings.Split(string(data), "|||")[1]
+	greeting := strings.Split(string(data), "|||")
+	banner = greeting[0]
+	ipaddr = greeting[1]
+	if len(greeting) > 2 && greeting[2] != "" {
+		banner += PeersMark + greeting[2] // [nhiều relay]
+	}
 	log.Debugf("sending room; %s", room)
 	bSend, err = crypt.Encrypt([]byte(room), strongKeyForEncryption)
 	if err != nil {
